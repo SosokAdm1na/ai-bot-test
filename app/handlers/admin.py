@@ -3,6 +3,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from aiogram import Router, types
+from aiogram.dispatcher.event.bases import SkipHandler
 from aiogram.exceptions import TelegramRetryAfter, TelegramForbiddenError, TelegramBadRequest
 
 from app.config import cfg
@@ -185,13 +186,14 @@ async def admin_broadcast_text_catcher(message: types.Message):
     Ловит текст рассылки после нажатия "Ввести текст".
     """
     uid = message.from_user.id
+    # чужие сообщения и сообщения вне сценария рассылки — дальше по роутерам
     if uid not in cfg.ADMIN_IDS:
-        return
+        raise SkipHandler()
 
     await ensure_user(uid)
     st = await get_state(uid)
     if int(st.get("awaiting_broadcast") or 0) != 1:
-        return
+        raise SkipHandler()
 
     text = (message.text or "").strip()
     if not text:

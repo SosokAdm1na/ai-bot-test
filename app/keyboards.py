@@ -50,6 +50,7 @@ def broadcast_kb():
             [InlineKeyboardButton(text="📝 Ввести текст", callback_data="admin:bc_set")],
             [InlineKeyboardButton(text="👀 Предпросмотр", callback_data="admin:bc_preview")],
             [InlineKeyboardButton(text="✅ Отправить всем", callback_data="admin:bc_send")],
+            [InlineKeyboardButton(text="♻️ Сброс", callback_data="admin:bc_reset")],
             [InlineKeyboardButton(text="⬅️ В меню", callback_data="menu:root")],
         ]
     )

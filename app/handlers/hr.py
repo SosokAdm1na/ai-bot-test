@@ -1,4 +1,7 @@
+import logging
+
 from aiogram import Router, types
+from aiogram.dispatcher.event.bases import SkipHandler
 
 from app.constants import Modes, TEXT_MODEL_ID
 from app.db import ensure_user, get_state
@@ -51,8 +54,9 @@ async def hr_handler(message: types.Message):
     await ensure_user(uid)
 
     st = await get_state(uid)
+    # только HR; иначе пропускаем событие дальше по роутерам
     if (st.get("mode") or Modes.CHAT) != Modes.HR:
-        return
+        raise SkipHandler()
 
     text = (message.text or "").strip()
     if not text:
@@ -63,19 +67,24 @@ async def hr_handler(message: types.Message):
         await message.answer(reason)
         return
 
-    resp = await call_openrouter(
-        {
-            "model": TEXT_MODEL_ID,
-            "messages": [
-                {"role": "system", "content": HR_SYSTEM_PROMPT},
-                {"role": "user", "content": text},
-            ],
-        }
-    )
-
+    await message.bot.send_chat_action(message.chat.id, action="typing")
     try:
-        answer = resp["choices"][0]["message"]["content"]
-    except Exception:
-        answer = "Не удалось распарсить ответ модели. Попробуй ещё раз."
+        resp = await call_openrouter(
+            {
+                "model": TEXT_MODEL_ID,
+                "messages": [
+                    {"role": "system", "content": HR_SYSTEM_PROMPT},
+                    {"role": "user", "content": text},
+                ],
+            }
+        )
 
-    await message.answer(answer)
+        try:
+            answer = resp["choices"][0]["message"]["content"]
+        except Exception:
+            answer = "Не удалось распарсить ответ модели. Попробуй ещё раз."
+
+        await message.answer(answer)
+    except Exception:
+        logging.exception("HR error")
+        await message.answer("😕 Не получилось получить ответ. Попробуй ещё раз чуть позже.")
