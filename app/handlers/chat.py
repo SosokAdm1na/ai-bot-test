@@ -1,5 +1,6 @@
 import logging
 from aiogram import Router, types
+from aiogram.dispatcher.event.bases import SkipHandler
 
 from app.constants import Modes, TEXT_MODEL_ID
 from app.db import ensure_user, get_state
@@ -38,9 +39,9 @@ async def chat_text_router(message: types.Message):
     st = await get_state(uid)
     mode = st.get("mode") or Modes.CHAT
 
-    # этот handler отвечает только за CHAT; IMAGE/HR перехватят другие роутеры
+    # только CHAT; иначе пропускаем событие дальше по роутерам
     if mode != Modes.CHAT:
-        return
+        raise SkipHandler()
 
     ok, reason = await can_user_send(uid)
     if not ok:
@@ -56,8 +57,8 @@ async def chat_text_router(message: types.Message):
             "max_tokens": 700,
         }
         resp = await call_openrouter(payload)
-        answer = extract_text(resp) or "…"
+        answer = extract_text(resp) or "Пустой ответ от модели. Попробуй переформулировать запрос."
         await message.answer(answer)
-    except Exception as e:
+    except Exception:
         logging.exception("CHAT error")
-        await message.answer(f"😕 Не получилось получить ответ.\n`{e}`")
+        await message.answer("😕 Не получилось получить ответ. Попробуй ещё раз чуть позже.")
